@@ -1,0 +1,14 @@
+[package]
+name = "loglens"
+version = "0.1.0"
+edition = "2021"
+description = "Application log classifier in Rust with plain, JSON, and syslog parsing, template mining, burst detection, service error ranking, and incident timelines."
+license = "MIT"
+readme = "README.md"
+
+# No external crates on purpose: the JSON parser, timestamp handling,
+# redaction, template mining, and statistics are built on the standard
+# library so builds stay reproducible offline.
+
+[profile.release]
+opt-level = 3
