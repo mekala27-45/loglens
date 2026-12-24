@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loglens live demo</title>
+<meta name="description" content="Application log classifier in Rust with template mining, burst detection, service error ranking, and incident timelines.">
+<style>
+:root{
+  --ink:#10202e;--muted:#54707f;--card:#ffffff;--line:#dce7ee;
+  --teal:#0e7c86;--amber:#e8930c;--coral:#e4572e;--violet:#5b5bd6;
+  --shadow:0 18px 45px rgba(16,48,70,.14);--radius:18px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#f2f7fa;line-height:1.55}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
+.hero{position:relative;overflow:hidden;color:#fff;padding:3.2rem 1.25rem 4.6rem;
+  background:linear-gradient(125deg,#0a1f33 0%,#0e4d64 45%,#0e7c86 78%,#14a085 100%)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(2px);opacity:.5}
+.hero::before{width:340px;height:340px;right:-90px;top:-130px;background:radial-gradient(circle,#ffb347,transparent 65%)}
+.hero::after{width:260px;height:260px;left:-70px;bottom:-130px;background:radial-gradient(circle,#2ee6a8,transparent 65%)}
+.hero-inner{position:relative;max-width:1080px;margin:0 auto}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:.78rem;font-weight:700;color:#9fe8dc;margin:0 0 .6rem}
+h1{font-size:clamp(2.4rem,6vw,4rem);margin:0 0 .6rem;line-height:1.05}
+.hero p.lede{max-width:640px;font-size:1.13rem;color:#dff3f2;margin:0 0 1.4rem}
+.hero .actions{display:flex;flex-wrap:wrap;gap:.7rem}
+.btn{display:inline-block;padding:.65rem 1.15rem;border-radius:999px;font-weight:700;text-decoration:none;border:2px solid transparent;cursor:pointer;font-size:1rem}
+.btn-primary{background:#ffb347;color:#231300}
+.btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.65)}
+main{max-width:1080px;margin:-2.6rem auto 3rem;padding:0 1.25rem;position:relative}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:1.4rem}
+.stat{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.1rem 1.2rem;border-top:5px solid var(--teal)}
+.stat:nth-child(2){border-top-color:var(--coral)}
+.stat:nth-child(3){border-top-color:var(--amber)}
+.stat:nth-child(4){border-top-color:var(--violet)}
+.stat:nth-child(5){border-top-color:#14a085}
+.stat .num{font-size:2rem;font-weight:800;line-height:1.1}
+.stat .label{color:var(--muted);font-size:.92rem}
+section.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.5rem;margin-bottom:1.4rem}
+h2{margin:.1rem 0 .4rem;font-size:1.45rem}
+.sub{color:var(--muted);margin:0 0 1.1rem;max-width:720px}
+.chart{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:2px solid var(--line);padding-top:.5rem}
+.bar{flex:1;min-width:3px;background:linear-gradient(180deg,#39b5c4,#0e7c86);border-radius:3px 3px 0 0;height:4%;transition:height .8s ease}
+.bar.hot{background:linear-gradient(180deg,#ff8a5c,#e4572e)}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-top:.45rem}
+.incident{border-left:6px solid var(--coral);background:#fff4ef;border-radius:12px;padding:1rem 1.15rem;margin-top:1.1rem}
+.incident strong{color:#b23a17}
+.filters{display:flex;flex-wrap:wrap;gap:.55rem;margin-bottom:1.1rem}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:.42rem 1rem;font-weight:700;cursor:pointer;color:var(--ink);font-size:.95rem}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.clusters{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1rem}
+.cluster{border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem;background:#fbfdfe}
+.cluster .top{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:.5rem}
+.badge{font-size:.75rem;font-weight:800;letter-spacing:.06em;padding:.2rem .6rem;border-radius:999px;color:#fff}
+.b-error{background:var(--coral)}.b-fatal{background:#8f1d1d}.b-warn{background:var(--amber);color:#231300}.b-info{background:var(--teal)}
+.count{font-weight:800;font-size:1.25rem}
+.template{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;word-break:break-word;margin:.2rem 0 .6rem}
+.meta{color:var(--muted);font-size:.88rem}
+.meter{height:8px;background:#e6eef3;border-radius:999px;overflow:hidden;margin-top:.6rem}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#14a085);border-radius:999px;transition:width .8s ease}
+.rank-row{display:grid;grid-template-columns:110px 1fr 150px;gap:.9rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.rank-row:last-child{border-bottom:none}
+.rank-name{font-weight:800}
+.rank-meta{color:var(--muted);font-size:.9rem;text-align:right}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.step{border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem}
+.step .n{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;align-items:center;justify-content:center;margin-bottom:.5rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#eef4f7;border-radius:6px;padding:.1rem .35rem}
+pre{background:#0a1f33;color:#d8f3ee;border-radius:14px;padding:1.1rem;overflow-x:auto;font-size:.92rem}
+footer{max-width:1080px;margin:0 auto 2.5rem;padding:0 1.25rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
+@media (max-width:640px){.rank-row{grid-template-columns:90px 1fr}.rank-meta{grid-column:2;text-align:left}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">Rust, zero external crates</p>
+    <h1>loglens</h1>
+    <p class="lede">Plain, JSON, and syslog in one file become a short incident answer: the repeating error, the failing service, and the minute it started, with secrets redacted before anything is stored.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="#timeline">See the incident</a>
+      <a class="btn btn-ghost" href="https://github.com/mekala27-45/loglens">Repository</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="stats" aria-label="Demo sample summary">
+    <div class="stat"><div class="num">710</div><div class="label">entries, one hour, mixed formats</div></div>
+    <div class="stat"><div class="num">94</div><div class="label">errors, 3 of them fatal</div></div>
+    <div class="stat"><div class="num">12</div><div class="label">templates mined from raw lines</div></div>
+    <div class="stat"><div class="num">1</div><div class="label">incident, 10:30 to 10:33</div></div>
+    <div class="stat"><div class="num">8</div><div class="label">secrets redacted before export</div></div>
+  </div>
+
+  <section class="card" id="timeline">
+    <h2>Error timeline, per minute</h2>
+    <p class="sub">Baseline errors sit near one per minute. The burst detector compares each bucket with a median and MAD baseline and needs count, z score, and ratio gates together, so steady volume never flags itself.</p>
+    <div class="chart" id="chart" role="img" aria-label="Bar chart of errors per minute. Flat baseline, then a sharp spike from 10:30 to 10:33 peaking at 23 errors in one minute."></div>
+    <div class="axis"><span>10:00</span><span>10:15</span><span>10:30</span><span>10:45</span><span>11:00</span></div>
+    <div class="incident">
+      <strong>Incident 10:30 to 10:33.</strong> 65 errors, peak 23 per minute bucket.
+      Dominant service billing. Top template: database query timed out on the payments table,
+      with a fatal payment worker crash inside the window.
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Template clusters</h2>
+    <p class="sub">Numbers, durations, identifiers, paths, and key values become wildcards, so the same event with different variables clusters together. Filter by severity:</p>
+    <div class="filters" role="group" aria-label="Filter clusters by severity">
+      <button class="chip" data-filter="all" aria-pressed="true">All</button>
+      <button class="chip" data-filter="error" aria-pressed="false">Errors</button>
+      <button class="chip" data-filter="warn" aria-pressed="false">Warnings</button>
+      <button class="chip" data-filter="info" aria-pressed="false">Info</button>
+    </div>
+    <p class="meta" id="cluster-status" aria-live="polite"></p>
+    <div class="clusters" id="clusters"></div>
+  </section>
+
+  <section class="card">
+    <h2>Service error ranking</h2>
+    <p class="sub">Severity weighted errors, error rate, and second half trend decide the order. Billing sends few lines and still ranks first, because almost all of them are errors.</p>
+    <div id="ranking"></div>
+  </section>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><h3>Parse and redact</h3><p>Plain, JSON lines, and syslog mix in one file. Passwords, tokens, emails, cards, and addresses are replaced before an entry is stored.</p></div>
+      <div class="step"><span class="n">2</span><h3>Classify</h3><p>Severity from the level, syslog priority, or wording. Category from keyword score: database, network, auth, payment, cache, queue, and more.</p></div>
+      <div class="step"><span class="n">3</span><h3>Mine templates</h3><p>Variable values become wildcards and near identical templates merge, turning 710 lines into 12 readable patterns.</p></div>
+      <div class="step"><span class="n">4</span><h3>Detect and rank</h3><p>Bursts against a robust baseline merge into incident windows, and services rank by error burden, not volume.</p></div>
+    </div>
+    <pre>cargo run -- demo
+cargo run -- eval
+cargo run -- analyze app.log --out reports</pre>
+  </section>
+</main>
+<footer>
+  <span>loglens, MIT license. Sample data on this page matches the demo command output.</span>
+  <a href="https://github.com/mekala27-45/loglens">github.com/mekala27-45/loglens</a>
+</footer>
+<script>
+"use strict";
+var errorsPerMinute = [];
+for (var m = 0; m < 60; m++) {
+  var count = (m % 2 === 0) ? 1 : 0;
+  if (m === 30) count = 21;
+  if (m === 31) count = 23;
+  if (m === 32) count = 21;
+  if (m === 44) count = 2;
+  errorsPerMinute.push(count);
+}
+var chart = document.getElementById("chart");
+errorsPerMinute.forEach(function (count, minute) {
+  var bar = document.createElement("div");
+  bar.className = "bar" + (minute >= 30 && minute <= 32 ? " hot" : "");
+  bar.title = "10:" + String(minute).padStart(2, "0") + ", " + count + (count === 1 ? " error" : " errors");
+  chart.appendChild(bar);
+  requestAnimationFrame(function () {
+    bar.style.height = Math.max(4, count / 23 * 100) + "%";
+  });
+});
+
+var clusters = [
+  {sev:"error", badge:"ERROR", count:42, template:"database query timed out after <*> table=payments host=<*>", meta:"billing, database"},
+  {sev:"error", badge:"ERROR", count:30, template:"upstream request failed status=502 request_id=<*>", meta:"api, network"},
+  {sev:"error", badge:"ERROR", count:18, template:"database connection pool exhausted waiters=<*>", meta:"api, database"},
+  {sev:"error", badge:"FATAL", count:3, template:"payment worker crashed unrecoverable state shard=<*>", meta:"billing, payment"},
+  {sev:"error", badge:"ERROR", count:1, template:"charge failed card=[CARD] reason=card_declined", meta:"billing, payment"},
+  {sev:"warn", badge:"WARN", count:9, template:"slow query on orders table duration_ms=<*>", meta:"api, database"},
+  {sev:"warn", badge:"WARN", count:5, template:"payment retry scheduled invoice_id=<*>", meta:"billing, payment"},
+  {sev:"warn", badge:"WARN", count:1, template:"login failed for user [EMAIL] password=[REDACTED]", meta:"auth, auth"},
+  {sev:"info", badge:"INFO", count:360, template:"request completed path=/orders/<*> status=200 duration_ms=<*>", meta:"api, http"},
+  {sev:"info", badge:"INFO", count:180, template:"job completed job_id=<*> duration_ms=<*>", meta:"worker, application"},
+  {sev:"info", badge:"INFO", count:60, template:"cache hit key=<*> ttl=<*>", meta:"cache, cache"},
+  {sev:"info", badge:"INFO", count:1, template:"login succeeded user=[EMAIL] ip=[IP] token=[REDACTED]", meta:"api, auth"}
+];
+var clusterBox = document.getElementById("clusters");
+var status = document.getElementById("cluster-status");
+function renderClusters(filter) {
+  clusterBox.innerHTML = "";
+  var shown = clusters.filter(function (c) { return filter === "all" || c.sev === filter; });
+  shown.forEach(function (c) {
+    var card = document.createElement("article");
+    card.className = "cluster";
+    var badgeClass = c.badge === "FATAL" ? "b-fatal" : c.badge === "ERROR" ? "b-error" : c.badge === "WARN" ? "b-warn" : "b-info";
+    card.innerHTML =
+      '<div class="top"><span class="badge ' + badgeClass + '">' + c.badge + '</span>' +
+      '<span class="count">' + c.count + '</span></div>' +
+      '<p class="template"></p><p class="meta">' + c.meta + '</p>' +
+      '<div class="meter"><i style="width:' + Math.max(3, Math.log10(c.count + 1) / Math.log10(361) * 100) + '%"></i></div>';
+    card.querySelector(".template").textContent = c.template;
+    clusterBox.appendChild(card);
+  });
+  status.textContent = "Showing " + shown.length + " of " + clusters.length + " templates.";
+}
+renderClusters("all");
+document.querySelectorAll(".chip").forEach(function (chip) {
+  chip.addEventListener("click", function () {
+    document.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
+    chip.setAttribute("aria-pressed", "true");
+    renderClusters(chip.getAttribute("data-filter"));
+  });
+});
+
+var ranking = [
+  {name:"billing", score:432.2, meta:"46 errors of 51, 90.2%"},
+  {name:"api", score:146.3, meta:"48 errors of 418, 11.5%"},
+  {name:"auth", score:0.5, meta:"0 errors of 1"},
+  {name:"cache", score:0, meta:"0 errors of 60"},
+  {name:"worker", score:0, meta:"0 errors of 180"}
+];
+var rankBox = document.getElementById("ranking");
+ranking.forEach(function (r) {
+  var row = document.createElement("div");
+  row.className = "rank-row";
+  row.innerHTML = '<span class="rank-name">' + r.name + '</span>' +
+    '<span class="meter"><i style="width:' + Math.max(1, r.score / 432.2 * 100) + '%"></i></span>' +
+    '<span class="rank-meta">score ' + r.score.toFixed(1) + ', ' + r.meta + '</span>';
+  rankBox.appendChild(row);
+});
+</script>
+</body>
+</html>
